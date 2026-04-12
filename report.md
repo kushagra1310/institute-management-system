@@ -1,6 +1,12 @@
-# Institute Management System Design
+# Institute Management System — Design Report
 
-## 1. UML Diagram
+**Modules implemented:** Dashboard · Timetable · Attendance
+
+---
+
+## 1. UML Class Diagram
+
+*[Hand-drawn UML sheets attached — Sheets 1–6 covering all IMS classes, relationships, cardinality, and role indicators.]*
 
 ## 2. Responsibilities table
 
@@ -48,4 +54,67 @@
 | **Notification** | notifId, userId, message, type, isRead, createdAt | send(), markRead(), dismiss() | System-generated alerts for attendance, fees, results, etc. |
 | **AdmissionForm** | formId, studentId, fields{}, submittedAt, status | submit(), review(), approve(), reject() | Customizable form for student admission to the institution. |
 | **StudentAdmission**| admissionId, formId, assignedBatch, uniqueIdGenerated | processAdmission(), generateId(), assignBatch() | Handles the full admission workflow for a new student. |
+
+## 3. Dynamic Diagrams
+### 3.1 Sequence Diagrams
+![Sequence Diagram 1](seqdiagram1.png)  
+![Sequence Diagram 2](seqdiagram2.png)  
+![Sequence Diagram 3](seqdiagram3.png)
+
+### 3.2 State Diagram
+State Diagram for Attendance Marking:  
+![State Diagram](Attendance.png)
+
+## 4. Design Narrative and Analysis
+
+### 4.1 Design Criteria
+
+**Low Coupling:** Classes reference each other by ID rather than by embedding full objects (e.g., `TimeSlot` holds `subjectId` and `teacherId`, not `Subject` and `Teacher` instances). Service-layer classes (`AttendanceService`, `AuthService`) mediate between screens and data — screens never call the database directly, so neither side is tightly bound to the other.
+
+**High Cohesion:** Each class has exactly one reason to exist. `Attendance` manages a single session's marking data; report generation is fully delegated to `AttendanceReport`. `TimeTable` manages scheduling and conflict detection; it does not touch data persistence. `Dashboard` aggregates by delegating to domain services — it holds no domain logic itself.
+
+**Separation of Concerns:** The sequence diagrams reflect a consistent three-layer split: UI screen → service layer → data layer. For example, `AttendanceScreen` calls `AttendanceService.saveAttendance()`, which coordinates `AttendanceDB` and `NotificationService` — the screen has zero awareness of either. This isolates persistence and notification concerns from display logic.
+
+**Law of Demeter:** No class reaches through another object's internals. `AttendanceService` calls `BatchService.getStudents(batchId)` to retrieve students — it does not navigate `Batch → studentIds[]` itself. `Dashboard` calls `NotificationService.getPending()` — it does not access `Notification` records through a `User` chain. Each interaction is one hop.
+
+---
+
+## 5. Pattern and Anti-Pattern Analysis
+
+### 5.1 Design Patterns used:
+
+**1. Strategy Pattern**
+`GradingStrategy` is an interface with three concrete implementations: `GPAGrading`, `CCEGrading`, and `CWAGrading`. `Examination` holds a reference to `GradingStrategy` and delegates grade calculation to it. A new grading system can be introduced by implementing the interface — `Examination` requires no modification. This directly satisfies the Open-Closed Principle.
+
+**2. Facade Pattern**
+`AttendanceService` acts as a single entry point over three subsystems: `AttendanceDB`, `NotificationService`, and `BatchService`. The `AttendanceScreen` calls only `saveAttendance(batchId, subjectId, date, records[])` — the service internally coordinates fetching students, inserting records, and dispatching parent alerts. The UI layer is shielded from the complexity of multi-subsystem coordination.
+
+---
+
+### 5.2 Anti-Patterns Identified and Avoided
+
+**1. God Class (avoided)**
+`Dashboard` was at risk of becoming a God Class — it is the central hub accessed by all roles. This was avoided by giving it no domain.  
+It only aggregates data by delegating to `NotificationService` and `NewsService`, and navigates via `SearchService`. All real work stays in domain classes.
+
+**2. Shotgun Surgery (avoided)**
+Hardcoding grading logic inside `Examination` would mean every new grading policy requires modifying the exam class — a textbook Shotgun Surgery risk. The Strategy pattern localises each grading policy to its own class (`GPAGrading`, `CCEGrading`, `CWAGrading`), so adding or changing a grading scheme touches only one file.
+
+---
+
+## 6. Reflection
+
+**Two Strongest Aspects:**
+
+1. **Strategy Pattern for Grading** — The pluggable grading system is the most extensible part of the design. Different institutions using different evaluation schemes (GPA, CCE, credit-weighted) can be supported without any change to the examination workflow. This is an application of the Open-Closed Principle with a clear interface contract.
+
+2. **Three-Layer Architecture** — The Screen to Service to DB separation, visible across all three sequence diagrams, is consistently enforced. This makes each layer independently testable: screens can be tested with mock services, services with mock DBs. It also makes the codebase navigable — there is no ambiguity about where business logic lives.
+
+**Two Weakest Aspects:**
+
+1. **Attendance and Timetable are not linked** — A `TimeSlot` does not reference its corresponding `Attendance` session, and `Attendance` does not reference a `TimeSlot`. This means the system cannot automatically pre-fill attendance context from the active timetable slot, which would be a natural UX improvement. The link must be inferred externally via matching `batchId`, `subjectId`, and date.
+
+2. **No caching strategy on Dashboard** — `Dashboard.loadWidgets()` makes multiple service calls at load time (notifications, news, role-specific data). With a growing dataset, this becomes a latency bottleneck. The design does not define any caching or lazy-loading contract, leaving performance as an unaddressed concern at the design level.
+
+---
 
