@@ -5,8 +5,7 @@
 ---
 
 ## 1. UML Class Diagram
-
-*[Hand-drawn UML sheets attached — Sheets 1–6 covering all IMS classes, relationships, cardinality, and role indicators.]*
+![uml-sheet](uml_diagrams/uml1.jpg) ![uml-sheet](uml_diagrams/uml2.jpg) ![uml-sheet](uml_diagrams/uml3.jpg) ![uml-sheet](uml_diagrams/uml4.jpg) ![uml-sheet](uml_diagrams/uml5.jpg) ![uml-sheet](uml_diagrams/uml6.jpg)
 
 ## 2. Responsibilities table
 
@@ -117,4 +116,66 @@ Hardcoding grading logic inside `Examination` would mean every new grading polic
 2. **No caching strategy on Dashboard** — `Dashboard.loadWidgets()` makes multiple service calls at load time (notifications, news, role-specific data). With a growing dataset, this becomes a latency bottleneck. The design does not define any caching or lazy-loading contract, leaving performance as an unaddressed concern at the design level.
 
 ---
+
+## 7. UI/UX Prototype (Task 2)
+
+**Figma File:** [IMS Prototype — Link]
+
+**Modules prototyped:** Dashboard · Timetable · Attendance  
+**Screens:** 11 screens — Wireframes (low-fi) and High-Fidelity mockups, committed separately.
+
+---
+
+### 7.1 Design Inspirations
+
+**1. Google Classroom**
+
+| UI/UX aspect borrowed | Where applied |
+|---|---|
+| Color-coded course cards with distinct header colors | Subject color palette used across stat cards and timetable slots |
+| Role-differentiated home screens (Teacher vs Student) | Teacher Dashboard surfaces "Mark Attendance" and timetable; Student Dashboard surfaces attendance % and upcoming classes |
+| Floating Action Button (FAB) for primary creation | "+" FAB on Teacher Timetable screen to add a new slot |
+
+**2. Google Calendar**
+
+| UI/UX aspect borrowed | Where applied |
+|---|---|
+| Weekly grid view with time on Y-axis and days on X-axis | Timetable screens (S04, S06) — slots rendered as colored blocks in a 5-day grid |
+| Tap event to open bottom-sheet detail | Tapping a timetable slot opens a non-navigational bottom sheet showing subject, teacher, room, time |
+| Consistent event color across the week | Each subject uses one color across all days — same color in timetable and attendance screens |
+
+**3. Todoist**
+
+| UI/UX aspect borrowed | Where applied |
+|---|---|
+| Row-by-row item completion with a top progress indicator | Attendance marking screen (S08) — each student marked advances the progress bar; counter shows "18/30 marked" |
+| Color-coded left border on status rows | Attendance report rows — green border (≥90%), blue (75–90%), orange bordered with ⚠ (<75%) |
+| Animated success state on batch completion | Confirmation screen (S09) — checkmark scale-in animation when attendance is saved |
+
+---
+
+### 7.2 Usability Principles Applied
+
+*(Framework: Shneiderman's 8 Golden Rules of Interface Design)*
+
+**Rule 1 — Strive for Consistency**
+
+Consistency is enforced at the design-system level throughout the app:
+- Each subject is assigned a single color (e.g., Physics = `#26C6DA`) used identically in timetable cells, attendance screen headers, and report rows — no subject ever changes color across screens.
+- The BottomNavBar, card shape (16dp radius), typography scale, and button style (primary → disabled transition) are identical on every screen.
+- All confirmation/destructive actions follow the same pattern: filled primary button for confirm, outlined button for secondary action.
+
+**Rule 2 — Provide Appropriate Feedback**
+
+The system communicates the result of every user action immediately:
+- Attendance marking screen (S08) shows a live progress bar ("18 / 30 marked") that advances with each toggle, so the teacher knows exactly how much is done at any moment.
+- After submitting, Confirmation screen (S09) explicitly states "Attendance Saved", the present/absent split, and "3 parents notified" — the teacher knows both that the action succeeded and what its downstream effects were.
+- The notification bell on the dashboard shows a live badge count so users know about pending alerts without navigating away.
+
+**Rule 3 — Reduce Short-Term Memory (STM) Load**
+
+The design minimises what the user must hold in memory:
+- The timetable is shown as a visual weekly grid, not a searchable list — the teacher sees the full week at once and recognises their schedule without recalling individual slots.
+- Consistent subject colors mean users identify subjects visually by color, removing the need to read names repeatedly across repeated use.
+- The Attendance setup screen (S07) auto-fills today's date and pre-selects the current scheduled slot based on the timetable, so the teacher doesn't need to remember or look up which batch and subject are active right now.
 
