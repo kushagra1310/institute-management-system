@@ -19,5 +19,13 @@ The application uses **Android Jetpack Compose** for native UI, following the **
 As a server is not present, initial application launch triggers the `IMSApplication` class to pre-populate the Room Database with dummy structural data (Students, Teachers, Subject hierarchies). 
 The `LoginScreen` uses these records to securely attach session-state upon login. Subsequent updates (e.g., Attendance Marking) apply directly mapped state mutations into `Entities` guaranteeing real-time reactive UI updates via Kotlin Coroutines and `Flow` collections.
 
+## Implemented Functionalities
+- **Authentication and Session**: Role-based login (Teacher/Student), in-memory session persistence, and working logout flow for both roles.
+- **Dashboards**: Separate Student and Teacher dashboards with quick stats, announcements, and settings controls (language/currency/time-zone style options).
+- **Timetable**: Student and Teacher timetable views with drag-drop editing (teacher), subject-batch filtering (including All options), week switching, clash validation, and a consistent subject-color legend.
+- **Attendance Marking**: Batch and subject selection, per-student present/absent marking, submission flow, and post-submit confirmation.
+- **Attendance Reports**: Batch-aware report generation, subject filtering, student percentage computation, and quick report access directly from attendance selection flow.
+- **Data Consistency**: Shared Room entities/repositories ensure subject, batch, timetable, and attendance data stay aligned across all screens.
+
 ## Build Properties
 The `APP_IDENTIFIER` constraint is successfully enforced via `buildConfigField` inside `app/build.gradle.kts`.
