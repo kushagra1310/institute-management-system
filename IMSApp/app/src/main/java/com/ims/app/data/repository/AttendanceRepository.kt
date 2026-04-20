@@ -39,7 +39,15 @@ class AttendanceRepository(
     suspend fun getStudentAttendancePct(studentId: String, batchId: String, subjectId: String): Int {
         val total   = attendanceDao.totalSessions(batchId, subjectId)
         if (total == 0) return 100
-        val present = attendanceDao.presentCount(studentId, subjectId)
+        val present = attendanceDao.presentCountInBatchSubject(studentId, batchId, subjectId)
+        return (present * 100) / total
+    }
+
+    /** Overall attendance % for a student in a batch (0-100). */
+    suspend fun getStudentOverallAttendancePct(studentId: String, batchId: String): Int {
+        val total = attendanceDao.totalSessionsForBatch(batchId)
+        if (total == 0) return 100
+        val present = attendanceDao.presentCountForBatch(studentId, batchId)
         return (present * 100) / total
     }
 }

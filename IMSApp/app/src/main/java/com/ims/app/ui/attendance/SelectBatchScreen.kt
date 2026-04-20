@@ -82,13 +82,14 @@ fun SelectBatchScreen(timetableRepo: TimetableRepository, navController: NavCont
                 )
             )
 
-            val subjectNames = state.subjects.map { it.name }
-            val subjectIds   = state.subjects.map { it.subjectId }
+            val subjectsForBatch = vm.subjectsForSelectedBatch()
+            val subjectNames = subjectsForBatch.map { it.name }
+            val subjectIds   = subjectsForBatch.map { it.subjectId }
             val subjectIdx   = subjectIds.indexOf(state.selectedSubjectId).takeIf { it >= 0 } ?: 0
 
             DropdownField(
                 "Course",
-                subjectNames.getOrElse(subjectIdx) { "Select course" },
+                subjectNames.getOrElse(subjectIdx) { "Select subject" },
                 subjectNames
             ) { name -> vm.selectSubject(subjectIds[subjectNames.indexOf(name)]) }
 
@@ -117,6 +118,15 @@ fun SelectBatchScreen(timetableRepo: TimetableRepository, navController: NavCont
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Primary)
             ) { Text("Continue", color = SurfaceColor) }
+
+            OutlinedButton(
+                onClick = { navController.navigate(Screen.AttendanceReport.build(state.selectedBatchId)) },
+                enabled = state.selectedBatchId.isNotEmpty(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
+                shape = RoundedCornerShape(12.dp)
+            ) { Text("Get Report") }
         }
     }
 }

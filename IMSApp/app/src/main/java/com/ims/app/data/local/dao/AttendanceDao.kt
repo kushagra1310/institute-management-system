@@ -32,6 +32,28 @@ interface AttendanceDao {
     """)
     suspend fun presentCount(studentId: String, subjectId: String): Int
 
+    @Query("""
+        SELECT COUNT(*) FROM attendance_records ar
+        JOIN attendance_sessions s ON ar.sessionId = s.sessionId
+        WHERE ar.studentId = :studentId
+          AND s.batchId = :batchId
+          AND s.subjectId = :subjectId
+          AND ar.status = 'PRESENT'
+    """)
+    suspend fun presentCountInBatchSubject(studentId: String, batchId: String, subjectId: String): Int
+
+    @Query("SELECT COUNT(*) FROM attendance_sessions WHERE batchId = :batchId")
+    suspend fun totalSessionsForBatch(batchId: String): Int
+
+    @Query("""
+        SELECT COUNT(*) FROM attendance_records ar
+        JOIN attendance_sessions s ON ar.sessionId = s.sessionId
+        WHERE ar.studentId = :studentId
+          AND s.batchId = :batchId
+          AND ar.status = 'PRESENT'
+    """)
+    suspend fun presentCountForBatch(studentId: String, batchId: String): Int
+
     /** All sessions the student's batch has, with student's status per session. */
     @Query("""
         SELECT ar.* FROM attendance_records ar

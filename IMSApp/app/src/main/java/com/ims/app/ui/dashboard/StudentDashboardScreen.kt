@@ -37,7 +37,10 @@ fun StudentDashboardScreen(
         topBar = {
             TopAppBar(
                 title = { Text("Greetings, ${state.userName.split(" ").first()}", style = MaterialTheme.typography.titleMedium) },
-                actions = { IconButton(onClick = {}) { Icon(Icons.Default.Notifications, "Notifications") } },
+                actions = {
+                    IconButton(onClick = {}) { Icon(Icons.Default.Notifications, "Notifications") }
+                    IconButton(onClick = onLogout) { Icon(Icons.Default.Logout, "Logout") }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = SurfaceColor)
             )
         },
@@ -111,6 +114,36 @@ fun StudentDashboardScreen(
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("• Assignment 3 deadline extended", style = MaterialTheme.typography.bodyLarge)
                     Text("• End-Semester schedule released", style = MaterialTheme.typography.bodyLarge)
+                }
+            }
+
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                colors = CardDefaults.cardColors(containerColor = SurfaceColor)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 12.dp, horizontal = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    SettingDropdownItem(
+                        label = "Language",
+                        options = listOf("English", "Hindi"),
+                        initialValue = "English"
+                    )
+                    SettingDropdownItem(
+                        label = "Currency",
+                        options = listOf("INR", "USD"),
+                        initialValue = "INR"
+                    )
+                    SettingDropdownItem(
+                        label = "Time-zone",
+                        options = listOf("IST", "UTC"),
+                        initialValue = "IST"
+                    )
                 }
             }
 

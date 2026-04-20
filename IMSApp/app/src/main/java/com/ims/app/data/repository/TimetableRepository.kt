@@ -8,8 +8,10 @@ class TimetableRepository(private val dao: TimetableDao) {
 
     fun getAllBatches()                     = dao.getAllBatches()
     fun getAllSubjects()                    = dao.getAllSubjects()
+    fun getSubjectsByCourse(courseId: String) = dao.getSubjectsByCourse(courseId)
     fun getSubjectsByTeacher(tid: String)  = dao.getSubjectsByTeacher(tid)
     fun getSlotsByBatch(batchId: String)   = dao.getSlotsByBatch(batchId)
+    fun getAllSlots()                      = dao.getAllSlots()
 
     suspend fun getSubjectById(id: String) = dao.getSubjectById(id)
 

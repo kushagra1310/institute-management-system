@@ -20,6 +20,9 @@ interface TimetableDao {
     @Query("SELECT * FROM subjects")
     fun getAllSubjects(): Flow<List<SubjectEntity>>
 
+    @Query("SELECT * FROM subjects WHERE courseId = :courseId")
+    fun getSubjectsByCourse(courseId: String): Flow<List<SubjectEntity>>
+
     @Query("SELECT * FROM subjects WHERE subjectId = :id LIMIT 1")
     suspend fun getSubjectById(id: String): SubjectEntity?
 
@@ -38,6 +41,9 @@ interface TimetableDao {
 
     @Query("SELECT * FROM time_slots WHERE batchId = :batchId")
     fun getSlotsByBatch(batchId: String): Flow<List<TimeSlotEntity>>
+
+    @Query("SELECT * FROM time_slots")
+    fun getAllSlots(): Flow<List<TimeSlotEntity>>
 
     @Query("SELECT * FROM time_slots WHERE teacherId = :teacherId AND day = :day AND slotId != :excludeId AND ((startTime < :endTime) AND (endTime > :startTime))")
     suspend fun getConflictingSlots(teacherId: String, day: String, startTime: String, endTime: String, excludeId: String): List<TimeSlotEntity>

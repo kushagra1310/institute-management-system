@@ -2,7 +2,6 @@ package com.ims.app.ui.attendance
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
@@ -15,10 +14,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
-import kotlinx.coroutines.runBlocking
 import com.ims.app.data.repository.*
 import com.ims.app.ui.components.BottomNavBar
-import com.ims.app.ui.components.SectionHeader
 import com.ims.app.ui.navigation.Screen
 import com.ims.app.ui.timetable.DropdownField
 import com.ims.app.ui.theme.*
@@ -36,12 +33,22 @@ fun AttendanceReportScreen(
             @Suppress("UNCHECKED_CAST") return AttendanceViewModel(attendanceRepo, timetableRepo) as T
         }
     })
-    LaunchedEffect(Unit) { vm.loadReport(batchId) }
+    var selectedBatchId by remember { mutableStateOf(batchId) }
+    var selectedSubjectId by remember { mutableStateOf("ALL") }
+    var selectedMonth by remember { mutableStateOf("All") }
+
+    LaunchedEffect(selectedBatchId) {
+        vm.loadReport(selectedBatchId)
+    }
     val state by vm.state.collectAsState()
 
-    var selectedCourse by remember { mutableStateOf("Physics") }
-    var selectedBatch by remember { mutableStateOf("B1") }
-    var selectedMonth by remember { mutableStateOf("March") }
+    val selectedBatch = state.batches.firstOrNull { it.batchId == selectedBatchId }
+    val subjectsForBatch = if (selectedBatch == null) state.subjects else state.subjects.filter { it.courseId == selectedBatch.courseId }
+    val filteredSessionCount = if (selectedSubjectId == "ALL") {
+        state.reportSessions.size
+    } else {
+        state.reportSessions.count { it.subjectId == selectedSubjectId }
+    }
 
     Scaffold(
         topBar = {
@@ -51,7 +58,7 @@ fun AttendanceReportScreen(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = SurfaceColor)
             )
         },
-        bottomBar = { BottomNavBar(navController, Screen.AttendanceReport.build("b1")) },
+        bottomBar = { BottomNavBar(navController, Screen.AttendanceReport.build(selectedBatchId)) },
         containerColor = Background
     ) { padding ->
         LazyColumn(
@@ -61,9 +68,26 @@ fun AttendanceReportScreen(
         ) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    DropdownField("Course", selectedCourse, listOf("Physics", "Math", "CS101")) { selectedCourse = it }
-                    DropdownField("Batch", selectedBatch, listOf("B1", "B2")) { selectedBatch = it }
-                    DropdownField("Month", selectedMonth, listOf("January", "February", "March", "April")) { selectedMonth = it }
+                    val subjectOptions = listOf("All Subjects") + subjectsForBatch.map { it.name }
+                    val selectedSubjectName = if (selectedSubjectId == "ALL") "All Subjects" else {
+                        subjectsForBatch.firstOrNull { it.subjectId == selectedSubjectId }?.name ?: "All Subjects"
+                    }
+                    DropdownField("Subject", selectedSubjectName, subjectOptions) { picked ->
+                        selectedSubjectId = if (picked == "All Subjects") {
+                            "ALL"
+                        } else {
+                            subjectsForBatch.firstOrNull { it.name == picked }?.subjectId ?: "ALL"
+                        }
+                    }
+
+                    val batchOptions = state.batches.map { it.name }
+                    val selectedBatchName = state.batches.firstOrNull { it.batchId == selectedBatchId }?.name ?: batchId
+                    DropdownField("Batch", selectedBatchName, batchOptions) { picked ->
+                        selectedBatchId = state.batches.firstOrNull { it.name == picked }?.batchId ?: selectedBatchId
+                        selectedSubjectId = "ALL"
+                    }
+
+                    DropdownField("Month", selectedMonth, listOf("All", "January", "February", "March", "April")) { selectedMonth = it }
                 }
                 Spacer(Modifier.height(16.dp))
             }
@@ -83,7 +107,7 @@ fun AttendanceReportScreen(
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Column {
                                 Text("Total Sessions", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.8f))
-                                Text("${state.reportSessions.size}", style = MaterialTheme.typography.headlineLarge, color = Color.White, fontWeight = FontWeight.Bold)
+                                Text("$filteredSessionCount", style = MaterialTheme.typography.headlineLarge, color = Color.White, fontWeight = FontWeight.Bold)
                             }
                             Column(horizontalAlignment = Alignment.End) {
                                 Text("Avg Attendance", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.8f))
@@ -113,8 +137,12 @@ fun AttendanceReportScreen(
 
             items(state.students.size) { index ->
                 val student = state.students[index]
-                val pct = state.studentPctMap[student.userId] ?: 100
-                val presentCount = (pct * state.reportSessions.size) / 100
+                val pct = if (selectedSubjectId == "ALL") {
+                    state.studentPctMap[student.userId] ?: 100
+                } else {
+                    state.subjectPctMap["${student.userId}_$selectedSubjectId"] ?: 100
+                }
+                val presentCount = (pct * filteredSessionCount) / 100
 
                 val isLow = pct < 75
                 val pctColor = if (isLow) ErrorColor else if (pct < 85) WarningColor else SuccessColor
@@ -157,9 +185,27 @@ fun StudentAttendanceSummaryScreen(
             @Suppress("UNCHECKED_CAST") return AttendanceViewModel(attendanceRepo, timetableRepo) as T
         }
     })
+    
     val batchId = com.ims.app.session.UserSession.batchId
+    val myId = com.ims.app.session.UserSession.userId // Properly scoped ID
+    
     LaunchedEffect(Unit) { vm.loadReport(batchId) }
     val state by vm.state.collectAsState()
+
+    // Database flow collected safely outside LazyColumn
+    val myRecords by attendanceRepo.getStudentRecords(myId, batchId).collectAsState(initial = emptyList())
+
+    // Data mapped safely outside LazyColumn
+    val recentActivity = myRecords.mapNotNull { record ->
+        val session = state.reportSessions.firstOrNull { it.sessionId == record.sessionId }
+        if (session != null) {
+            val subjectName = state.subjects.firstOrNull { it.subjectId == session.subjectId }?.name ?: "Unknown"
+            val displayStatus = if (record.status.equals("PRESENT", ignoreCase = true)) "Present" else "Absent"
+            Triple(session.date, subjectName, displayStatus)
+        } else {
+            null
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -172,8 +218,8 @@ fun StudentAttendanceSummaryScreen(
         bottomBar = { BottomNavBar(navController, Screen.StudentAttendanceSummary.route) },
         containerColor = Background
     ) { padding ->
-        val myId   = com.ims.app.session.UserSession.userId
-        val myPct  = state.studentPctMap[myId] ?: 88
+
+        val myPct  = state.studentPctMap[myId] ?: 100
 
         LazyColumn(
             Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
@@ -219,17 +265,27 @@ fun StudentAttendanceSummaryScreen(
             }
 
             // By Subject Section Items
-            val subjectsToDisplay = if (state.subjects.isEmpty()) {
-                listOf(
-                    Triple("Graphics", 16, 89),
-                    Triple("Physics", 14, 98),
-                    Triple("Linear Algebra", 11, 61)
-                )
-            } else {
-                state.subjects.map { subject ->
-                    val pct = runBlocking { attendanceRepo.getStudentAttendancePct(myId, batchId, subject.subjectId) }
-                    val sessions = state.reportSessions.count { it.subjectId == subject.subjectId }
-                    Triple(subject.name, sessions, pct)
+            val batch = state.batches.firstOrNull { it.batchId == batchId }
+            val subjectsToDisplay = (if (batch == null) state.subjects else state.subjects.filter { it.courseId == batch.courseId }).map { subject ->
+                val pct = state.subjectPctMap["${myId}_${subject.subjectId}"] ?: 100
+                val sessions = state.reportSessions.count { it.subjectId == subject.subjectId }
+                Triple(subject.name, sessions, pct)
+            }
+
+            if (subjectsToDisplay.isEmpty()) {
+                item {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = SurfaceColor)
+                    ) {
+                        Text(
+                            "No attendance sessions found for your subjects yet.",
+                            modifier = Modifier.padding(16.dp),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = TextSecondary
+                        )
+                    }
                 }
             }
 
@@ -266,19 +322,30 @@ fun StudentAttendanceSummaryScreen(
                 Spacer(Modifier.height(12.dp))
             }
 
-            // Recent Section Items
-            val recentMock = listOf(
-                Triple("12 Apr 2026", "Physics", "Present"),
-                Triple("12 Apr 2026", "Graphics", "Present"),
-                Triple("11 Apr 2026", "LA", "Absent")
-            )
+            // Recent Section Items rendered from pre-mapped state
+            if (recentActivity.isEmpty()) {
+                item {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = SurfaceColor)
+                    ) {
+                        Text(
+                            "No recent attendance records found.",
+                            modifier = Modifier.padding(16.dp),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = TextSecondary
+                        )
+                    }
+                }
+            }
 
-            items(recentMock.size) { index ->
-                val (date, subject, status) = recentMock[index]
+            items(recentActivity.size) { index ->
+                val (date, subject, status) = recentActivity[index]
                 
-                val shape = if (recentMock.size == 1) RoundedCornerShape(16.dp)
+                val shape = if (recentActivity.size == 1) RoundedCornerShape(16.dp)
                 else if (index == 0) RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 0.dp, bottomEnd = 0.dp)
-                else if (index == recentMock.lastIndex) RoundedCornerShape(topStart = 0.dp, topEnd = 0.dp, bottomStart = 16.dp, bottomEnd = 16.dp)
+                else if (index == recentActivity.lastIndex) RoundedCornerShape(topStart = 0.dp, topEnd = 0.dp, bottomStart = 16.dp, bottomEnd = 16.dp)
                 else RoundedCornerShape(0.dp)
 
                 val statusColor = if (status == "Present") SuccessColor else ErrorColor
@@ -295,7 +362,7 @@ fun StudentAttendanceSummaryScreen(
                         Text(subject, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
                         Text(status, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, color = statusColor, fontWeight = FontWeight.Bold)
                     }
-                    if (index < recentMock.lastIndex) {
+                    if (index < recentActivity.lastIndex) {
                         HorizontalDivider(color = DividerColor.copy(alpha = 0.5f), modifier = Modifier.padding(horizontal = 16.dp))
                     }
                 }

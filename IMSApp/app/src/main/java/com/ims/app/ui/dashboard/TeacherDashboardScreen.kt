@@ -39,7 +39,10 @@ fun TeacherDashboardScreen(
         topBar = {
             TopAppBar(
                 title = { Text("Greetings, Prof. ${state.userName.split(" ").first()}", style = MaterialTheme.typography.titleMedium) },
-                actions = { IconButton(onClick = {}) { Icon(Icons.Default.Notifications, "Notifications") } },
+                actions = {
+                    IconButton(onClick = {}) { Icon(Icons.Default.Notifications, "Notifications") }
+                    IconButton(onClick = onLogout) { Icon(Icons.Default.Logout, "Logout") }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = SurfaceColor)
             )
         },

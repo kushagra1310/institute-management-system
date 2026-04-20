@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.ims.app.data.local.entity.*
 import com.ims.app.data.repository.*
 import com.ims.app.session.UserSession
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -20,7 +21,8 @@ data class AttendanceUiState(
     val lastPresent: Int                    = 0,
     val lastAbsent: Int                     = 0,
     val reportSessions: List<AttendanceSessionEntity> = emptyList(),
-    val studentPctMap: Map<String, Int>     = emptyMap(),   // studentId → pct
+    val studentPctMap: Map<String, Int> = emptyMap(), 
+    val subjectPctMap: Map<String, Int> = emptyMap()
 )
 
 class AttendanceViewModel(
@@ -35,6 +37,10 @@ class AttendanceViewModel(
     val totalCount  get() = _state.value.students.size
     val allMarked   get() = markedCount == totalCount && totalCount > 0
 
+    private var studentsJob: Job? = null
+    private var reportSessionsJob: Job? = null
+    private var reportStudentsJob: Job? = null
+
     init {
         viewModelScope.launch {
             timetableRepo.getAllBatches().collect { b -> _state.update { it.copy(batches = b) } }
@@ -45,8 +51,16 @@ class AttendanceViewModel(
     }
 
     fun selectBatch(id: String) {
-        _state.update { it.copy(selectedBatchId = id, selectedSubjectId = "", marks = emptyMap()) }
-        viewModelScope.launch {
+        _state.update { current ->
+            val batch = current.batches.firstOrNull { it.batchId == id }
+            val allowedSubjects = if (batch == null) emptyList() else current.subjects.filter { it.courseId == batch.courseId }
+            val nextSubjectId = current.selectedSubjectId.takeIf { selected ->
+                selected.isNotEmpty() && allowedSubjects.any { it.subjectId == selected }
+            } ?: ""
+            current.copy(selectedBatchId = id, selectedSubjectId = nextSubjectId, marks = emptyMap())
+        }
+        studentsJob?.cancel()
+        studentsJob = viewModelScope.launch {
             attendanceRepo.getStudentsByBatch(id).collect { students ->
                 _state.update { it.copy(students = students, marks = students.associate { s -> s.userId to "" }) }
             }
@@ -77,25 +91,37 @@ class AttendanceViewModel(
 
     /** Load attendance report for a batch — all students with their pct per subject. */
     fun loadReport(batchId: String) {
-        viewModelScope.launch {
+        reportSessionsJob?.cancel()
+        reportStudentsJob?.cancel()
+
+        reportSessionsJob = viewModelScope.launch {
             attendanceRepo.getSessionsByBatch(batchId).collect { sessions ->
                 _state.update { it.copy(reportSessions = sessions) }
             }
         }
-        viewModelScope.launch {
+        reportStudentsJob = viewModelScope.launch {
             attendanceRepo.getStudentsByBatch(batchId).collect { students ->
-                val subjects = timetableRepo.getAllSubjects().first()
                 val pctMap = mutableMapOf<String, Int>()
+                val subjectPctMap = mutableMapOf<String, Int>()
                 students.forEach { s ->
-                    var total = 0; var count = 0
-                    subjects.forEach { sub ->
-                        val pct = attendanceRepo.getStudentAttendancePct(s.userId, batchId, sub.subjectId)
-                        total += pct; count++
-                    }
-                    pctMap[s.userId] = if (count == 0) 100 else total / count
+                    pctMap[s.userId] = attendanceRepo.getStudentOverallAttendancePct(s.userId, batchId)
+                    _state.value.subjects.forEach { sub ->
+                    val key = "${s.userId}_${sub.subjectId}"
+                    subjectPctMap[key] = attendanceRepo.getStudentAttendancePct(s.userId, batchId, sub.subjectId)
                 }
-                _state.update { it.copy(students = students, studentPctMap = pctMap) }
+                }
+                _state.update { it.copy(students = students, studentPctMap = pctMap, subjectPctMap = subjectPctMap) }
             }
+        }
+    }
+
+    fun subjectsForSelectedBatch(): List<SubjectEntity> {
+        val batchId = _state.value.selectedBatchId
+        val batch = _state.value.batches.firstOrNull { it.batchId == batchId }
+        return if (batch == null) {
+            _state.value.subjects
+        } else {
+            _state.value.subjects.filter { it.courseId == batch.courseId }
         }
     }
 }

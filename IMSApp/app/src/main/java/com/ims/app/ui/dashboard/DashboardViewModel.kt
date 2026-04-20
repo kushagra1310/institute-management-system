@@ -42,17 +42,19 @@ class DashboardViewModel(
         // Student-only: attendance overview
         if (attendanceRepo != null && UserSession.isStudent) {
             viewModelScope.launch {
-                timetableRepo.getAllSubjects().collect { subjects ->
-                    var totalPct = 0
+                combine(timetableRepo.getAllBatches(), timetableRepo.getAllSubjects()) { batches, subjects ->
+                    batches to subjects
+                }.collect { (batches, subjects) ->
+                    val batch = batches.firstOrNull { it.batchId == UserSession.batchId }
+                    val relevantSubjects = if (batch == null) subjects else subjects.filter { it.courseId == batch.courseId }
                     val lowSubjects = mutableListOf<String>()
-                    subjects.forEach { sub ->
+                    relevantSubjects.forEach { sub ->
                         val pct = attendanceRepo.getStudentAttendancePct(
                             UserSession.userId, UserSession.batchId, sub.subjectId
                         )
-                        totalPct += pct
                         if (pct < 85) lowSubjects.add(sub.name)
                     }
-                    val avg = if (subjects.isEmpty()) 100 else totalPct / subjects.size
+                    val avg = attendanceRepo.getStudentOverallAttendancePct(UserSession.userId, UserSession.batchId)
                     _state.update { it.copy(overallAttendancePct = avg, lowAttendanceSubjects = lowSubjects) }
                 }
             }

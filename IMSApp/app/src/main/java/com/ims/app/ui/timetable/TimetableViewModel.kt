@@ -11,9 +11,11 @@ import java.util.UUID
 
 data class TimetableUiState(
     val slots: List<TimeSlotEntity>      = emptyList(),
+    val allSlots: List<TimeSlotEntity>   = emptyList(),
     val subjects: List<SubjectEntity>    = emptyList(),
     val batches: List<BatchEntity>       = emptyList(),
-    val selectedBatchId: String          = "b1",
+    val selectedBatchId: String          = "ALL",
+    val selectedSubjectId: String        = "ALL",
     val conflictMessage: String?         = null,
     val saveSuccess: Boolean             = false,
     val isLoading: Boolean               = false
@@ -29,7 +31,15 @@ class TimetableViewModel(private val repo: TimetableRepository) : ViewModel() {
     init {
         viewModelScope.launch {
             repo.getAllBatches().collect { batches ->
-                _state.update { it.copy(batches = batches) }
+                _state.update {
+                    val nextSelectedBatch = when {
+                        UserSession.isStudent && UserSession.batchId.isNotEmpty() -> UserSession.batchId
+                        it.selectedBatchId == "ALL" -> "ALL"
+                        batches.any { b -> b.batchId == it.selectedBatchId } -> it.selectedBatchId
+                        else -> "ALL"
+                    }
+                    it.copy(batches = batches, selectedBatchId = nextSelectedBatch)
+                }
             }
         }
         viewModelScope.launch {
@@ -39,23 +49,59 @@ class TimetableViewModel(private val repo: TimetableRepository) : ViewModel() {
 
             subjectsFlow.collect { subs -> _state.update { it.copy(subjects = subs) } }
         }
-        loadSlots("b1")
-    }
-
-    fun selectBatch(id: String) {
-        _state.update { it.copy(selectedBatchId = id) }
-        loadSlots(id)
-    }
-
-    private fun loadSlots(batchId: String) {
         viewModelScope.launch {
-            repo.getSlotsByBatch(batchId).collect { slots ->
-                _state.update { it.copy(slots = slots) }
+            repo.getAllSlots().collect { all ->
+                _state.update { it.copy(allSlots = all, slots = all) }
             }
         }
     }
 
-    fun slotsForDay(day: String) = _state.value.slots.filter { it.day == day }
+    fun selectBatch(id: String) {
+        _state.update { current ->
+            val nextSubjects = subjectsForBatch(id)
+            val nextSubjectId = if (current.selectedSubjectId == "ALL" || nextSubjects.any { it.subjectId == current.selectedSubjectId }) {
+                current.selectedSubjectId
+            } else {
+                "ALL"
+            }
+            current.copy(selectedBatchId = id, selectedSubjectId = nextSubjectId)
+        }
+    }
+
+    fun selectSubject(id: String) {
+        _state.update { current ->
+            val nextBatches = batchesForSubject(id)
+            val nextBatchId = if (current.selectedBatchId == "ALL" || nextBatches.any { it.batchId == current.selectedBatchId }) {
+                current.selectedBatchId
+            } else {
+                "ALL"
+            }
+            current.copy(selectedSubjectId = id, selectedBatchId = nextBatchId)
+        }
+    }
+
+    fun subjectsForBatch(batchId: String): List<SubjectEntity> {
+        if (batchId == "ALL") return _state.value.subjects
+        val batch = _state.value.batches.firstOrNull { it.batchId == batchId } ?: return emptyList()
+        return _state.value.subjects.filter { it.courseId == batch.courseId }
+    }
+
+    fun batchesForSubject(subjectId: String): List<BatchEntity> {
+        if (subjectId == "ALL") return _state.value.batches
+        val subject = _state.value.subjects.firstOrNull { it.subjectId == subjectId } ?: return emptyList()
+        return _state.value.batches.filter { it.courseId == subject.courseId }
+    }
+
+    fun filteredSlots(): List<TimeSlotEntity> {
+        val state = _state.value
+        return state.allSlots.filter { slot ->
+            val batchOk = state.selectedBatchId == "ALL" || slot.batchId == state.selectedBatchId
+            val subjectOk = state.selectedSubjectId == "ALL" || slot.subjectId == state.selectedSubjectId
+            batchOk && subjectOk
+        }
+    }
+
+    fun slotsForDay(day: String) = filteredSlots().filter { it.day == day }
 
     /** Check conflict before save. Returns false if conflict found. */
     suspend fun checkAndSave(slot: TimeSlotEntity, isNew: Boolean): Boolean {

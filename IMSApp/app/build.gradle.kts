@@ -17,9 +17,7 @@ android {
         versionCode = 1
         versionName = "1.0"
 
-        // REQUIRED: APP_IDENTIFIER BuildConfigField
-        // Replace with: "rollnumber.0" (individual) or "rollno1.rollno2" (team)
-        buildConfigField("String", "APP_IDENTIFIER", "\"2220038.0\"")
+        buildConfigField("String", "APP_IDENTIFIER", "\"2024101110.2024111003\"")
     }
 
     buildFeatures {

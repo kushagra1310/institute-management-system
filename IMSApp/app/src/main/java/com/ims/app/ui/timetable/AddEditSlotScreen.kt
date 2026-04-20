@@ -42,6 +42,16 @@ fun AddEditSlotScreen(slotId: String, repo: TimetableRepository, navController: 
         if (state.saveSuccess) { vm.clearSuccess(); navController.popBackStack() }
     }
 
+    val subjectsForBatch = remember(state.batches, state.subjects, selectedBatch) {
+        vm.subjectsForBatch(selectedBatch)
+    }
+    val selectedStillValid = subjectsForBatch.any { it.subjectId == selectedSubject }
+    LaunchedEffect(subjectsForBatch, selectedSubject) {
+        if (!selectedStillValid) {
+            selectedSubject = subjectsForBatch.firstOrNull()?.subjectId.orEmpty()
+        }
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -64,10 +74,10 @@ fun AddEditSlotScreen(slotId: String, repo: TimetableRepository, navController: 
             DropdownField("Start Time", startTime, times) { startTime = it }
             DropdownField("End Time",   endTime,   times.filter { it > startTime }) { endTime = it }
 
-            val subjectNames = state.subjects.map { it.name }
-            val subjectIds   = state.subjects.map { it.subjectId }
+            val subjectNames = subjectsForBatch.map { it.name }
+            val subjectIds   = subjectsForBatch.map { it.subjectId }
             val subjectIdx   = subjectIds.indexOf(selectedSubject).takeIf { it >= 0 } ?: 0
-            DropdownField("Course", subjectNames.getOrNull(subjectIdx) ?: "Physics", subjectNames.ifEmpty { listOf("Physics") }) { name ->
+            DropdownField("Subject", subjectNames.getOrNull(subjectIdx) ?: "Select subject", subjectNames.ifEmpty { listOf("No subject") }) { name ->
                 if(subjectNames.isNotEmpty()) selectedSubject = subjectIds[subjectNames.indexOf(name)]
             }
 
@@ -80,18 +90,19 @@ fun AddEditSlotScreen(slotId: String, repo: TimetableRepository, navController: 
 
             DropdownField("Room", room, listOf("H-201", "H-202", "Lab 1")) { room = it }
 
-            // Alerts section
-            Text("Alerts:", style = MaterialTheme.typography.labelMedium)
-            Card(
-                Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
-                colors = CardDefaults.cardColors(containerColor = if (state.conflictMessage != null) ErrorColor.copy(0.1f) else DividerColor.copy(0.3f))
-            ) {
-                Text(
-                    text = state.conflictMessage ?: "Venue clashes with CS101 Batch B2", 
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (state.conflictMessage != null) ErrorColor else TextSecondary,
-                    modifier = Modifier.padding(16.dp)
-                )
+            if (state.conflictMessage != null) {
+                Text("Alerts:", style = MaterialTheme.typography.labelMedium)
+                Card(
+                    Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
+                    colors = CardDefaults.cardColors(containerColor = ErrorColor.copy(0.1f))
+                ) {
+                    Text(
+                        text = state.conflictMessage ?: "",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = ErrorColor,
+                        modifier = Modifier.padding(16.dp)
+                    )
+                }
             }
 
             Spacer(Modifier.weight(1f))
@@ -100,7 +111,7 @@ fun AddEditSlotScreen(slotId: String, repo: TimetableRepository, navController: 
                 onClick = {
                     scope.launch {
                         val slot = if (isNew)
-                            vm.buildNewSlot(selectedBatch, selectedDay, selectedSubject.ifEmpty { "sub2" }, startTime, endTime, room)
+                            vm.buildNewSlot(selectedBatch, selectedDay, selectedSubject.ifEmpty { subjectIds.firstOrNull().orEmpty() }, startTime, endTime, room)
                         else
                             existingSlot!!.copy(day = selectedDay, startTime = startTime, endTime = endTime,
                                 subjectId = selectedSubject, batchId = selectedBatch, room = room)

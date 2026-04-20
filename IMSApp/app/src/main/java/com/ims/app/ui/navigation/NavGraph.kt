@@ -32,7 +32,10 @@ fun NavGraph(db: AppDatabase) {
         composable(Screen.TeacherDashboard.route) {
             TeacherDashboardScreen(
                 timetableRepo = timetableRepo, navController = navController,
-                onLogout = { navController.navigate(Screen.Login.route) { popUpTo(0) } }
+                onLogout = {
+                    authRepo.logout()
+                    navController.navigate(Screen.Login.route) { popUpTo(0) }
+                }
             )
         }
 
@@ -40,7 +43,10 @@ fun NavGraph(db: AppDatabase) {
             StudentDashboardScreen(
                 timetableRepo = timetableRepo, attendanceRepo = attendanceRepo,
                 navController = navController,
-                onLogout = { navController.navigate(Screen.Login.route) { popUpTo(0) } }
+                onLogout = {
+                    authRepo.logout()
+                    navController.navigate(Screen.Login.route) { popUpTo(0) }
+                }
             )
         }
 
