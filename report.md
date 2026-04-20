@@ -13,7 +13,7 @@
 | :--- | :--- | :--- | :--- |
 | **User** | userId, name, email, password, role, isActive | login(), logout(), resetPassword(), getProfile() | Abstract base for all system users; handles authentication and identity. |
 | **Admin** | adminId, department, permissions[] | configureSystem(), manageModules(), generateReports(), overrideSettings() | Full system control; configures global settings, manages all modules. |
-| **Teacher** | teacherId, subjectsTaught[], batchesAssigned[], salary | markAttendance(), createExam(), viewTimetable(), submitGrades() | Manages academic delivery; marks attendance, creates and grades exams. |
+| **Teacher** | teacherId, subjectsTaught[], batchesAssigned[], salary | markAttendance(), createExam(), viewTimetable(), modifyTimeTable(), submitGrades() | Manages academic delivery; marks attendance, creates and grades exams, has ability to modify time table. |
 | **Student** | studentId, rollNo, batchId, guardians[], photo, category | viewGrades(), viewAttendance(), payFee(), viewTimetable() | Core academic entity; linked to batch, exams, attendance, finance. |
 | **Parent** | parentId, linkedStudentIds[], contactInfo | viewChildAttendance(), viewChildGrades(), receiveMessages() | Read-only stakeholder; monitors child's academic and financial status. |
 | **HRManager** | hrId, department | approvePayslip(), manageLeave(), addEmployee(), runPayroll() | Manages full employee lifecycle from onboarding to payroll. |
