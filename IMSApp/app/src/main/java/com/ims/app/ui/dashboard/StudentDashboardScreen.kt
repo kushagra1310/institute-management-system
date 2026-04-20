@@ -33,6 +33,16 @@ fun StudentDashboardScreen(
     })
     val state by vm.state.collectAsState()
 
+    // State for Search / Quick Actions Dropdown
+    var searchQuery by remember { mutableStateOf("") }
+    var searchExpanded by remember { mutableStateOf(false) }
+
+    // Map of Action Labels to their corresponding navigation logic
+    val quickActions = listOf(
+        "View Full Schedule" to { navController.navigate(Screen.StudentTimetable.route) },
+        "View My Attendance" to { navController.navigate(Screen.StudentAttendanceSummary.route) } // Assuming this route exists based on previous files
+    )
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -54,19 +64,57 @@ fun StudentDashboardScreen(
         ) {
             Spacer(Modifier.height(4.dp))
 
-            // Search
-            OutlinedTextField(
-                value = "", onValueChange = {},
-                placeholder = { Text("Search...") },
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-                shape = RoundedCornerShape(12.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    unfocusedContainerColor = SurfaceColor,
-                    focusedContainerColor = SurfaceColor,
-                    unfocusedBorderColor = DividerColor
-                ),
-                leadingIcon = { Icon(Icons.Default.Search, null, tint = TextSecondary) }
-            )
+            // Search Bar with Exposed Dropdown
+            ExposedDropdownMenuBox(
+                expanded = searchExpanded,
+                onExpandedChange = { searchExpanded = it }
+            ) {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { 
+                        searchQuery = it
+                        searchExpanded = true
+                    },
+                    placeholder = { Text("Search...") },
+                    modifier = Modifier.fillMaxWidth().height(52.dp).menuAnchor(),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        unfocusedContainerColor = SurfaceColor,
+                        focusedContainerColor = SurfaceColor,
+                        unfocusedBorderColor = DividerColor
+                    ),
+                    leadingIcon = { Icon(Icons.Default.Search, null, tint = TextSecondary) },
+                    trailingIcon = { 
+                        if (searchQuery.isNotEmpty()) {
+                            IconButton(onClick = { searchQuery = ""; searchExpanded = false }) {
+                                Icon(Icons.Default.Close, "Clear search", modifier = Modifier.size(20.dp))
+                            }
+                        } else {
+                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = searchExpanded)
+                        }
+                    }
+                )
+
+                val filteredActions = quickActions.filter { it.first.contains(searchQuery, ignoreCase = true) }
+
+                if (filteredActions.isNotEmpty()) {
+                    ExposedDropdownMenu(
+                        expanded = searchExpanded,
+                        onDismissRequest = { searchExpanded = false }
+                    ) {
+                        filteredActions.forEach { (label, action) ->
+                            DropdownMenuItem(
+                                text = { Text(label) },
+                                onClick = {
+                                    searchQuery = ""
+                                    searchExpanded = false
+                                    action()
+                                }
+                            )
+                        }
+                    }
+                }
+            }
 
             // Stat cards
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {

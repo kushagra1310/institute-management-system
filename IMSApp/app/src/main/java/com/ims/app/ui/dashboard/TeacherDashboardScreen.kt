@@ -16,10 +16,6 @@ import com.ims.app.data.repository.*
 import com.ims.app.ui.components.*
 import com.ims.app.ui.navigation.Screen
 import com.ims.app.ui.theme.*
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -34,6 +30,16 @@ fun TeacherDashboardScreen(
         }
     })
     val state by vm.state.collectAsState()
+
+    // State for Search / Quick Actions Dropdown
+    var searchQuery by remember { mutableStateOf("") }
+    var searchExpanded by remember { mutableStateOf(false) }
+    
+    // Map of Action Labels to their corresponding navigation logic
+    val quickActions = listOf(
+        "Mark Attendance" to { navController.navigate(Screen.SelectBatch.route) },
+        "View Report" to { navController.navigate(Screen.AttendanceReport.build("b1")) }
+    )
 
     Scaffold(
         topBar = {
@@ -59,21 +65,61 @@ fun TeacherDashboardScreen(
         ) {
             Spacer(Modifier.height(4.dp))
 
-            // Search Modules
-            OutlinedTextField(
-                value = "", onValueChange = {},
-                placeholder = { Text("Search Modules...") },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp),
-                shape = RoundedCornerShape(12.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    unfocusedContainerColor = SurfaceColor,
-                    focusedContainerColor = SurfaceColor,
-                    unfocusedBorderColor = DividerColor
-                ),
-                leadingIcon = { Icon(Icons.Default.Search, null, tint = TextSecondary) }
-            )
+            // Search Bar with Exposed Dropdown
+            ExposedDropdownMenuBox(
+                expanded = searchExpanded,
+                onExpandedChange = { searchExpanded = it }
+            ) {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { 
+                        searchQuery = it
+                        searchExpanded = true // Keep menu open while typing
+                    },
+                    placeholder = { Text("Search Modules...") },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp)
+                        .menuAnchor(), // Connects the text field to the dropdown
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        unfocusedContainerColor = SurfaceColor,
+                        focusedContainerColor = SurfaceColor,
+                        unfocusedBorderColor = DividerColor
+                    ),
+                    leadingIcon = { Icon(Icons.Default.Search, null, tint = TextSecondary) },
+                    trailingIcon = { 
+                        if (searchQuery.isNotEmpty()) {
+                            IconButton(onClick = { searchQuery = ""; searchExpanded = false }) {
+                                Icon(Icons.Default.Close, "Clear search", modifier = Modifier.size(20.dp))
+                            }
+                        } else {
+                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = searchExpanded)
+                        }
+                    }
+                )
+
+                // Filter actions based on what the user types
+                val filteredActions = quickActions.filter { it.first.contains(searchQuery, ignoreCase = true) }
+
+                if (filteredActions.isNotEmpty()) {
+                    ExposedDropdownMenu(
+                        expanded = searchExpanded,
+                        onDismissRequest = { searchExpanded = false }
+                    ) {
+                        filteredActions.forEach { (label, action) ->
+                            DropdownMenuItem(
+                                text = { Text(label) },
+                                onClick = {
+                                    searchQuery = "" // Reset search
+                                    searchExpanded = false // Close menu
+                                    action() // Trigger navigation
+                                }
+                            )
+                        }
+                    }
+                }
+            }
 
             // Stat cards
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -162,11 +208,9 @@ fun SettingDropdownItem(
     initialValue: String
 ) {
     var expanded by remember { mutableStateOf(false) }
-
     var selectedOption by remember { mutableStateOf(initialValue) }
 
     Box(modifier = Modifier.wrapContentSize(Alignment.TopStart)) {
-
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.clickable { expanded = true }
